@@ -1,0 +1,54 @@
+{
+  "name": "reliable-webhook-processor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Production-oriented webhook processing reference built with TypeScript, NestJS, PostgreSQL, Prisma, durable jobs, retries, idempotency and replay.",
+  "license": "MIT",
+  "author": "Guilherme Fath",
+  "packageManager": "pnpm@11.7.0",
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=11.0.0"
+  },
+  "scripts": {
+    "dev": "concurrently -n api,worker,console -c blue,magenta,green \"pnpm dev:api\" \"pnpm dev:worker\" \"pnpm dev:console\"",
+    "dev:api": "pnpm --filter @rwp/api dev",
+    "dev:worker": "pnpm --filter @rwp/api dev:worker",
+    "dev:console": "pnpm --filter @rwp/console dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "test:integration": "pnpm --filter @rwp/api test:integration",
+    "test:e2e": "pnpm --filter @rwp/api test:e2e",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate deploy",
+    "db:dev": "prisma migrate dev",
+    "db:seed": "tsx prisma/seed.ts",
+    "db:reset": "prisma migrate reset --force",
+    "webhook:valid": "tsx scripts/send-valid-webhook.ts",
+    "webhook:duplicate": "tsx scripts/send-duplicate-webhook.ts",
+    "webhook:invalid-signature": "tsx scripts/send-invalid-signature.ts",
+    "webhook:expired": "tsx scripts/send-expired-webhook.ts",
+    "webhook:transient-failure": "tsx scripts/send-transient-failure-webhook.ts",
+    "webhook:permanent-failure": "tsx scripts/send-permanent-failure-webhook.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.30.1",
+    "@types/node": "^22.15.34",
+    "concurrently": "^9.2.1",
+    "eslint": "^9.30.1",
+    "eslint-config-prettier": "^10.1.5",
+    "prettier": "^3.6.2",
+    "prisma": "^6.10.1",
+    "tsx": "^4.20.3",
+    "turbo": "^2.5.4",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.35.1"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.10.1"
+  }
+}

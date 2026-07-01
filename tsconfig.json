@@ -1,0 +1,10 @@
+{
+  "extends": "./packages/typescript-config/base.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@rwp/contracts": ["packages/contracts/src/index.ts"],
+      "@rwp/config": ["packages/config/src/index.ts"]
+    }
+  }
+}

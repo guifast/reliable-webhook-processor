@@ -1,0 +1,59 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: rwp
+      POSTGRES_PASSWORD: rwp_local_password
+      POSTGRES_DB: reliable_webhooks
+    ports:
+      - '15442:5432'
+    volumes:
+      - rwp_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U rwp -d reliable_webhooks']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://rwp:rwp_local_password@postgres:5432/reliable_webhooks?schema=public
+    ports:
+      - '3333:3333'
+    command: ['node', 'apps/api/dist/main.js']
+
+  worker:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://rwp:rwp_local_password@postgres:5432/reliable_webhooks?schema=public
+    command: ['node', 'apps/api/dist/worker-main.js']
+
+  console:
+    build:
+      context: .
+      dockerfile: apps/console/Dockerfile
+    depends_on:
+      - api
+    env_file:
+      - .env
+    ports:
+      - '3334:3334'
+
+volumes:
+  rwp_postgres_data:

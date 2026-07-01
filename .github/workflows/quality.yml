@@ -1,0 +1,65 @@
+name: Quality Gate
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: rwp
+          POSTGRES_PASSWORD: rwp_local_password
+          POSTGRES_DB: reliable_webhooks
+        ports:
+          - 15442:5432
+        options: >-
+          --health-cmd "pg_isready -U rwp -d reliable_webhooks"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://rwp:rwp_local_password@localhost:15442/reliable_webhooks?schema=public
+      API_BASE_URL: http://localhost:3333
+      CONSOLE_BASE_URL: http://localhost:3334
+      GENERIC_WEBHOOK_SECRET: local_generic_webhook_secret_32_chars
+      DEMO_COMMERCE_WEBHOOK_SECRET: local_demo_commerce_secret_32_chars
+      WEBHOOK_TIMESTAMP_TOLERANCE_SECONDS: 300
+      WEBHOOK_MAX_PAYLOAD_BYTES: 1048576
+      RATE_LIMIT_TTL_SECONDS: 60
+      RATE_LIMIT_MAX: 1000
+      WORKER_CONCURRENCY: 2
+      WORKER_JOB_TIMEOUT_MS: 15000
+      LOCAL_OPERATOR: local-admin
+      LOG_LEVEL: silent
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.7.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm db:generate
+      - run: pnpm db:migrate
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm test:integration
+      - run: pnpm test:e2e
+      - run: pnpm build

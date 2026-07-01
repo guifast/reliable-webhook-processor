@@ -1,0 +1,112 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum WebhookEventStatus {
+  RECEIVED
+  VERIFIED
+  QUEUED
+  PROCESSING
+  SUCCEEDED
+  RETRYING
+  FAILED
+  DEAD_LETTERED
+}
+
+enum ProcessingAttemptStatus {
+  STARTED
+  SUCCEEDED
+  FAILED
+}
+
+model WebhookEvent {
+  id                 String             @id @default(cuid())
+  provider           String
+  externalEventId    String
+  eventType          String
+  status             WebhookEventStatus @default(RECEIVED)
+  signatureValid     Boolean
+  payload            Json
+  payloadHash        String
+  headers            Json
+  receivedAt         DateTime           @default(now())
+  processedAt        DateTime?
+  failedAt           DateTime?
+  deadLetteredAt     DateTime?
+  lastErrorCode      String?
+  lastErrorMessage   String?
+  processingAttempts Int                @default(0)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  attempts        ProcessingAttempt[]
+  replayRequests  ReplayRequest[]
+  orderProjection OrderProjection?
+
+  @@unique([provider, externalEventId])
+  @@index([status])
+  @@index([provider])
+  @@index([eventType])
+  @@index([receivedAt])
+  @@index([status, receivedAt])
+  @@map("webhook_events")
+}
+
+model ProcessingAttempt {
+  id             String                  @id @default(cuid())
+  webhookEventId String
+  attemptNumber  Int
+  status         ProcessingAttemptStatus
+  startedAt      DateTime                @default(now())
+  finishedAt     DateTime?
+  durationMs     Int?
+  errorCode      String?
+  errorMessage   String?
+  createdAt      DateTime                @default(now())
+
+  webhookEvent WebhookEvent @relation(fields: [webhookEventId], references: [id], onDelete: Cascade)
+
+  @@unique([webhookEventId, attemptNumber])
+  @@index([webhookEventId])
+  @@index([status])
+  @@map("processing_attempts")
+}
+
+model ReplayRequest {
+  id             String    @id @default(cuid())
+  webhookEventId String
+  requestedBy    String
+  reason         String?
+  createdAt      DateTime  @default(now())
+  completedAt    DateTime?
+
+  webhookEvent WebhookEvent @relation(fields: [webhookEventId], references: [id], onDelete: Cascade)
+
+  @@index([webhookEventId])
+  @@map("replay_requests")
+}
+
+model OrderProjection {
+  id              String   @id @default(cuid())
+  provider        String
+  externalOrderId String
+  customerEmail   String
+  amount          Decimal  @db.Decimal(12, 2)
+  currency        String
+  status          String
+  sourceEventId   String   @unique
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  sourceEvent WebhookEvent @relation(fields: [sourceEventId], references: [id], onDelete: Restrict)
+
+  @@unique([provider, externalOrderId])
+  @@index([provider])
+  @@index([externalOrderId])
+  @@map("order_projections")
+}
